@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MeshFuseNet: Geometry-Guided Self-Supervised Multi-Scale Graph Fusion for Dental Mesh Denoising</title>
+  <link rel="stylesheet" href="preview.css">
+  <script src="preview.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="cover shell" aria-labelledby="title">
+      <header class="title-block">
+        <h1 id="title">MeshFuseNet</h1>
+        <p>Geometry-Guided Self-Supervised <span class="unbroken">Multi-Scale</span> Graph Fusion for Dental Mesh Denoising</p>
+      </header>
+      <figure class="figure cover-figure">
+        <div class="arch-pair">
+          <div class="arch-panel">
+            <span class="panel-label">Noisy input</span>
+            <div class="arch-render">
+              <img src="assets/arch-input.png" width="459" height="394" alt="Occlusal view of a reconstructed full dental arch before denoising, with an irregular surface on a posterior crown.">
+            </div>
+          </div>
+          <div class="arch-panel">
+            <span class="panel-label output-label">MeshFuseNet</span>
+            <div class="arch-render">
+              <img src="assets/arch-meshfusenet.png" width="459" height="394" alt="Matched view of the same full dental arch after denoising, with a smoother posterior crown surface.">
+            </div>
+          </div>
+        </div>
+        <figcaption>Matched views of one reconstructed clinical arch. The outlined region is shown in the groove close-up.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section" aria-labelledby="detail-title">
+      <div class="shell">
+        <div class="section-header">
+          <div>
+            <h2 id="detail-title">Occlusal detail</h2>
+            <p>Compare the same crown region before and after denoising.</p>
+          </div>
+          <fieldset class="view-control" hidden>
+            <legend class="sr-only">Dental mesh display mode</legend>
+            <label><input type="radio" name="view" value="surface" checked><span>Shaded surface</span></label>
+            <label><input type="radio" name="view" value="curvature"><span>Signed curvature</span></label>
+          </fieldset>
+        </div>
+        <div class="detail-grid">
+          <figure class="detail-card" aria-labelledby="cusp-title">
+            <h3 id="cusp-title">Cusp contours</h3>
+            <div class="detail-pair">
+              <div>
+                <span class="panel-label">Noisy input</span>
+                <img data-view="surface" src="assets/cusp-input.png" width="554" height="404" loading="lazy" alt="Noisy cusp contours with irregular facets around a deep fissure.">
+                <img data-view="curvature" src="assets/cusp-curvature-input.png" width="423" height="308" loading="lazy" alt="Signed curvature map of the noisy cusp contours." hidden>
+              </div>
+              <div>
+                <span class="panel-label output-label">MeshFuseNet</span>
+                <img data-view="surface" src="assets/cusp-meshfusenet.png" width="554" height="404" loading="lazy" alt="The same cusp contours after denoising, with the main fissure still visible.">
+                <img data-view="curvature" src="assets/cusp-curvature-meshfusenet.png" width="423" height="308" loading="lazy" alt="Signed curvature map of the denoised cusp contours." hidden>
+              </div>
+            </div>
+          </figure>
+          <figure class="detail-card" aria-labelledby="groove-title">
+            <h3 id="groove-title">Groove continuity</h3>
+            <div class="detail-pair">
+              <div>
+                <span class="panel-label">Noisy input</span>
+                <img data-view="surface" src="assets/groove-input.png" width="571" height="404" loading="lazy" alt="A shaded crown view with rough geometry around the main groove.">
+                <img data-view="curvature" src="assets/groove-curvature-input.png" width="436" height="308" loading="lazy" alt="Signed curvature map of the noisy crown groove." hidden>
+              </div>
+              <div>
+                <span class="panel-label output-label">MeshFuseNet</span>
+                <img data-view="surface" src="assets/groove-meshfusenet.png" width="571" height="404" loading="lazy" alt="The matched denoised crown view showing the path of the main groove.">
+                <img data-view="curvature" src="assets/groove-curvature-meshfusenet.png" width="436" height="308" loading="lazy" alt="Signed curvature map of the denoised crown groove." hidden>
+              </div>
+            </div>
+          </figure>
+        </div>
+        <figure class="curvature-legend" data-view="curvature" hidden>
+          <img src="assets/curvature-scale.png" width="1108" height="104" loading="lazy" alt="Diverging scale from minus 120 in blue through zero to plus 120 in orange.">
+          <figcaption>Signed mean curvature scaled by the input diagonal. Blue is concave and orange is convex.</figcaption>
+        </figure>
+        <details class="original-comparison">
+          <summary>See the full clinical comparison</summary>
+          <a href="assets/clinical-comparison.png">
+            <img src="assets/clinical-comparison.png" width="1231" height="1501" loading="lazy" alt="Clinical full-arch comparison of the noisy input, benchmark methods and MeshFuseNet, with shaded surfaces and separate curvature maps.">
+          </a>
+          <p>This comparison shows a different case with its own curvature color scheme.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="method-title">
+      <div class="shell">
+        <div class="section-header">
+          <div>
+            <h2 id="method-title">How MeshFuseNet works</h2>
+            <p>A coarse-to-fine vertex branch and a local normal branch jointly refine the same input mesh.</p>
+          </div>
+          <a class="source-link" href="assets/method-pipeline.png">Open figure</a>
+        </div>
+        <figure class="paper-figure figure">
+          <a href="assets/method-pipeline.png" aria-label="Open the original MeshFuseNet pipeline image">
+            <img src="assets/method-pipeline.png" width="1057" height="350" loading="lazy" alt="A dual-graph pipeline. MMPD refines vertex positions, LGE-N estimates normals, and geometry consistency couples the outputs.">
+          </a>
+          <figcaption>Each noisy mesh supplies the geometric signals for its own optimization.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="benchmark-title">
+      <div class="shell">
+        <div class="section-header">
+          <div>
+            <h2 id="benchmark-title">Denoising under controlled noise</h2>
+            <p>Mean error reduction relative to the noisy input on 120 held-out reference crowns and 360 noisy variants.</p>
+          </div>
+          <a class="source-link" href="assets/benchmark.png">Open figure</a>
+        </div>
+        <figure class="paper-figure figure">
+          <a href="assets/benchmark.png" aria-label="Open the original benchmark chart">
+            <img src="assets/benchmark.png" width="3188" height="1357" loading="lazy" alt="Grouped bar charts comparing mean reductions in normal angular error and normalized surface distance under Gaussian, impulsive and mixed noise.">
+          </a>
+          <figcaption>Positive values indicate lower errors after denoising. Negative values indicate higher errors.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
