@@ -60,12 +60,13 @@ figcaption { color: var(--muted); font-size: .92rem; line-height: 1.45; }
 .detail-pair img { width: 100%; aspect-ratio: 1.38; object-fit: contain; clip-path: inset(1.5% 0 1%); }
 .curvature-legend { display: grid; justify-items: center; text-align: center; gap: .55rem; margin-top: 1.4rem; }
 .curvature-legend img { width: min(100%, 360px); }
-.original-comparison { margin-top: 1.35rem; color: var(--muted); }
-.original-comparison summary { color: var(--accent); font-weight: 650; width: fit-content; max-width: 100%; }
-.original-comparison a { display: block; max-width: 900px; margin-top: 1rem; }
-.original-comparison p { margin-top: .65rem; font-size: .9rem; }
 .paper-figure a { display: block; padding: clamp(.55rem, 2vw, 1.2rem); }
 .paper-figure img { width: 100%; }
+.results-table { width: 100%; border-collapse: collapse; }
+.results-table th, .results-table td { padding: .75rem clamp(.5rem, 2vw, 1.25rem); text-align: left; }
+.results-table thead { background: var(--highlight); font-size: .9rem; }
+.results-table tbody tr { border-top: 1px solid var(--line); }
+.results-table tbody td { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 46rem) {
   .detail-grid { grid-template-columns: 1fr; }

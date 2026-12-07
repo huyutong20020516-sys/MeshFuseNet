@@ -82,13 +82,6 @@
           <img src="assets/curvature-scale.png" width="1108" height="104" loading="lazy" alt="Diverging scale from minus 120 in blue through zero to plus 120 in orange.">
           <figcaption>Signed mean curvature scaled by the input diagonal. Blue is concave and orange is convex.</figcaption>
         </figure>
-        <details class="original-comparison">
-          <summary>See the full clinical comparison</summary>
-          <a href="assets/clinical-comparison.png">
-            <img src="assets/clinical-comparison.png" width="1231" height="1501" loading="lazy" alt="Clinical full-arch comparison of the noisy input, benchmark methods and MeshFuseNet, with shaded surfaces and separate curvature maps.">
-          </a>
-          <p>This comparison shows a different case with its own curvature color scheme.</p>
-        </details>
       </div>
     </section>
 
@@ -117,14 +110,23 @@
             <h2 id="benchmark-title">Denoising under controlled noise</h2>
             <p>Mean error reduction relative to the noisy input on 120 held-out reference crowns and 360 noisy variants.</p>
           </div>
-          <a class="source-link" href="assets/benchmark.png">Open figure</a>
         </div>
-        <figure class="paper-figure figure">
-          <a href="assets/benchmark.png" aria-label="Open the original benchmark chart">
-            <img src="assets/benchmark.png" width="3188" height="1357" loading="lazy" alt="Grouped bar charts comparing mean reductions in normal angular error and normalized surface distance under Gaussian, impulsive and mixed noise.">
-          </a>
-          <figcaption>Positive values indicate lower errors after denoising. Negative values indicate higher errors.</figcaption>
-        </figure>
+        <div class="figure">
+          <table class="results-table" aria-labelledby="benchmark-title">
+            <thead>
+              <tr>
+                <th scope="col">Noise type</th>
+                <th scope="col">Normal angular error reduction</th>
+                <th scope="col">Normalized geometric distance reduction</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Gaussian</th><td>77.4%</td><td>63.5%</td></tr>
+              <tr><th scope="row">Impulsive</th><td>77.9%</td><td>59.0%</td></tr>
+              <tr><th scope="row">Mixed</th><td>80.2%</td><td>69.3%</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>

@@ -45,10 +45,14 @@ MeshFuseNet denoises 3D dental meshes by jointly refining vertex positions and e
 <p align="center">Signed mean curvature scaled by the input diagonal.</p>
 </details>
 
-### Controlled-noise benchmark
+### Error reduction after denoising
 
-<a href="docs/assets/benchmark.png"><img src="docs/assets/benchmark.png" alt="Mean reductions in normal angular error and normalized surface distance across Gaussian, impulsive, and mixed noise."></a>
+The table reports MeshFuseNet’s mean error reductions relative to the corresponding noisy inputs. The evaluation uses 120 held-out reference crowns and 360 noisy variants.
 
-The benchmark evaluates 360 noisy variants of 120 held-out reference crowns. The chart reports mean error reduction relative to the noisy input.
+| Noise type | Normal angular error reduction | Normalized geometric distance reduction |
+| --- | ---: | ---: |
+| Gaussian | 77.4% | 63.5% |
+| Impulsive | 77.9% | 59.0% |
+| Mixed | 80.2% | 69.3% |
 
-[Open the project website to explore all comparisons](https://huyutong20020516-sys.github.io/MeshFuseNet/).
+[Open the project website to explore the mesh pairs](https://huyutong20020516-sys.github.io/MeshFuseNet/).
