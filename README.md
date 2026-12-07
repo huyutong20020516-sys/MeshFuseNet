@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://huyutong20020516-sys.github.io/MeshFuseNet/"><strong>Project website</strong></a>
+  · <a href="#quick-start">Quick start</a>
   · <a href="#results">Results</a>
   · <a href="#method">Method</a>
   · <a href="#runtime">Runtime</a>
@@ -14,6 +15,49 @@
 </p>
 
 MeshFuseNet fits a separate network to each noisy dental mesh. The input geometry provides supervision for joint refinement of vertex positions and surface normals.
+
+## Quick start
+
+Run this example from the repository root on Linux with Python 3.12 and an NVIDIA GPU. The pinned environment uses PyTorch 2.6.0 and CUDA 12.4.
+
+### 1. Install
+
+```bash
+git clone https://github.com/huyutong20020516-sys/MeshFuseNet.git
+cd MeshFuseNet
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirement.txt
+```
+
+### 2. Generate noisy meshes
+
+```bash
+mkdir -p outputs
+python -c 'import trimesh; trimesh.creation.icosphere(subdivisions=3).export("outputs/reference.obj")'
+python -m preprocess.noisemaker -i outputs/reference.obj --noise gaussian
+python -m preprocess.noisemaker -i outputs/reference.obj --noise impulsive
+python -m preprocess.noisemaker -i outputs/reference.obj --noise mixed
+```
+
+### 3. Run MeshFuseNet
+
+```bash
+python main.py -i outputs/reference_mixed_noise.obj --device cuda:0 \
+  --sample-id reference --noise-type mixed --epochs 1 \
+  -o outputs/reference_MeshFuseNet.obj
+```
+
+### 4. Check the output
+
+```bash
+python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
+  -o outputs/reference_MeshFuseNet.obj --checkpoint outputs/reference_MeshFuseNet.pt
+```
+
+The example builds a synthetic reference mesh. With an existing noisy OBJ or PLY, use its path in step 3 after installation. Omit `--epochs 1` to run the default 350 optimization epochs.
+
+The [implementation notes](docs/method.md) map the code to the manuscript.
 
 ## Results
 

@@ -13,6 +13,7 @@
       <header class="title-block">
         <h1 id="title">MeshFuseNet</h1>
         <p>Geometry-Guided Self-Supervised <span class="unbroken">Multi-Scale</span> Graph Fusion for Dental Mesh Denoising</p>
+        <p class="quick-start-link"><a class="source-link" href="#quick-start">Run MeshFuseNet</a></p>
       </header>
       <figure class="figure cover-figure">
         <div class="arch-pair">
@@ -31,6 +32,48 @@
         </div>
         <figcaption>Matched views of one reconstructed clinical arch. The outlined region is shown in the groove close-up.</figcaption>
       </figure>
+    </section>
+
+    <section class="section quick-start" id="quick-start" aria-labelledby="quick-start-title">
+      <div class="shell">
+        <div class="section-header">
+          <div>
+            <h2 id="quick-start-title">Quick start</h2>
+            <p>Run this example from the repository root on Linux with Python 3.12 and an NVIDIA GPU. The pinned environment uses PyTorch 2.6.0 and CUDA 12.4.</p>
+          </div>
+          <a class="source-link" href="https://github.com/huyutong20020516-sys/MeshFuseNet">Source on GitHub</a>
+        </div>
+        <ol>
+          <li>
+            <h3>Install</h3>
+            <pre><code>git clone https://github.com/huyutong20020516-sys/MeshFuseNet.git
+cd MeshFuseNet
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirement.txt</code></pre>
+          </li>
+          <li>
+            <h3>Generate noisy meshes</h3>
+            <pre><code>mkdir -p outputs
+python -c 'import trimesh; trimesh.creation.icosphere(subdivisions=3).export("outputs/reference.obj")'
+python -m preprocess.noisemaker -i outputs/reference.obj --noise gaussian
+python -m preprocess.noisemaker -i outputs/reference.obj --noise impulsive
+python -m preprocess.noisemaker -i outputs/reference.obj --noise mixed</code></pre>
+          </li>
+          <li>
+            <h3>Run MeshFuseNet</h3>
+            <pre><code>python main.py -i outputs/reference_mixed_noise.obj --device cuda:0 \
+  --sample-id reference --noise-type mixed --epochs 1 \
+  -o outputs/reference_MeshFuseNet.obj</code></pre>
+          </li>
+          <li>
+            <h3>Check the output</h3>
+            <pre><code>python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
+  -o outputs/reference_MeshFuseNet.obj --checkpoint outputs/reference_MeshFuseNet.pt</code></pre>
+          </li>
+        </ol>
+        <p class="run-note">The example builds a synthetic reference mesh. With an existing noisy OBJ or PLY, use its path in step 3 after installation. Omit <code>--epochs 1</code> to run the default 350 optimization epochs.</p>
+      </div>
     </section>
 
     <section class="section" aria-labelledby="detail-title">

@@ -77,3 +77,27 @@ figcaption { color: var(--muted); font-size: .92rem; line-height: 1.45; }
   .arch-render { margin-top: .45rem; }
   .panel-label { font-size: .875rem; }
 }
+
+.title-block .quick-start-link { margin-top: .6rem; }
+
+.quick-start ol {
+  display: grid;
+  gap: 1.4rem;
+  padding-inline-start: 1.6rem;
+}
+
+.quick-start li { min-width: 0; padding-inline-start: .25rem; }
+.quick-start li::marker { color: var(--accent); font-weight: 700; }
+
+.quick-start pre {
+  max-width: 100%;
+  margin: .62rem 0 0;
+  padding: .9rem 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--paper);
+  font: .875rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.quick-start .run-note { color: var(--muted); margin-top: 1.4rem; }

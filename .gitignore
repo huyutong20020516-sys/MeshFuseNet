@@ -1,0 +1,5 @@
+/.venv/
+/Tooth1.ply
+/outputs/
+__pycache__/
+*.py[cod]
