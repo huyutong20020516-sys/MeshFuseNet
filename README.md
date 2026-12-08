@@ -63,18 +63,18 @@ The noisy OBJs are written to `outputs/`. The default master seed is 42. Use `--
 
 ### 4. Denoise the mesh
 
-Give the noisy OBJ to `-i` and choose the denoised OBJ path with `-o`. MeshFuseNet optimizes on the input itself and writes a single denoised OBJ in the input coordinate system.
+Give the noisy OBJ to `-i` and choose the denoised OBJ path with `-o`. With a matching `*_smooth.obj`, the position network starts from that mesh. Use `--smooth` to supply it explicitly. When you supply only a noisy OBJ, the code prepares the initialization with uniform Laplacian smoothing.
 
 ```bash
 python main.py -i outputs/reference_mixed_noise.obj \
-  -o outputs/reference_MeshFuseNet.obj --epochs 350 --device cuda:0
+  -o outputs/reference_MeshFuseNet.obj --training-mode synthetic --epochs 350 --device cuda:0
 ```
 
-`--epochs` sets the number of optimization rounds. The default is 350. Change it to a smaller value such as 10 for a quick check of the pipeline.
+`--epochs` sets the number of optimization rounds and defaults to 350. A smaller value such as 10 is useful for a quick check. The command writes an OBJ in the input coordinate system and a same-name PNG with overview and oblique views. Use `--no-preview` to skip the PNG.
 
 ### 5. Check the exported OBJ
 
-Pass the original noisy OBJ and the denoised OBJ to the checker. It verifies the vertex count, face indices, and winding after input preprocessing.
+Pass the original noisy OBJ and the denoised OBJ to the checker. It verifies the vertex count, face indices, and winding.
 
 ```bash
 python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
@@ -82,6 +82,8 @@ python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
 ```
 
 For quantitative evaluation against paired references, see the [evaluation guide](docs/evaluation.md) for single-pair and batch commands.
+
+For the training presets and loss terms, see the [implementation notes](docs/method.md).
 
 ## Clinical mesh views
 

@@ -5,6 +5,15 @@ scipy==1.15.3
 torch==2.6.0+cu124
 torch-geometric==2.7.0
 trimesh==4.10.1
+matplotlib==3.9.2
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.68.0
+kiwisolver==1.5.1
+packaging==26.3
+pillow==13.0.0
+python-dateutil==4.0.0
+tzdata==2026.6
 
 nvidia-cublas-cu12==12.4.5.8
 nvidia-cuda-cupti-cu12==12.4.127

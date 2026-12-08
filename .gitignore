@@ -1,5 +1,6 @@
 /.venv/
 /Tooth1.ply
 /outputs/
+/datasets/
 __pycache__/
 *.py[cod]

@@ -74,7 +74,7 @@ class MMPD(nn.Module):
             reversed(batch.hierarchy), strict=True
         ):
             x = refine(torch.cat((unpool(x, skip, level), skip), dim=-1))
-        return batch.x_in + self.displacement(x).float()
+        return batch.x_pos + self.displacement(x).float()
 
 
 class AttentionNormalNet(nn.Module):

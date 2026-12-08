@@ -1,107 +1,86 @@
 import argparse
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import torch
+from torch.nn import functional as F
 
-from util.graph import graph_batches
+from util.datamaker import create_dataset, input_paths
 from util.loss import overall_loss
-from util.mesh import export_mesh, load_mesh, sample_seed
+from util.mesh import area_weighted_vertex_normals, export_mesh, sample_seed
 from util.networks import MeshFuseNet
+from util.preview import save_preview
 
 
-@dataclass(frozen=True)
-class Settings:
-    epochs: int = 350
-    learning_rate: float = 0.01
-    batch_size: int = 16
-    levels: int = 3
-    channels: int = 128
-    groups: int = 4
-    K_max: int = 8
-    dropout: float = 0.1
-    lambda_weights: tuple = (5.0, 2.0, 4.5, 3.5, 3.0, 1.5)
-    tau: float = 1.0
-    patch_size: int = 512
-    bnf_iterations: int = 5
+def get_parser():
+    parser = argparse.ArgumentParser(description="MeshFuseNet self-supervised mesh denoising")
+    parser.add_argument("-i", "--input", required=True, type=Path, help="Noisy OBJ/PLY or its directory")
+    parser.add_argument("-o", "--output", type=Path, help="Denoised OBJ")
+    parser.add_argument("--smooth", type=Path, help="Matching smoothed initialization")
+    parser.add_argument("--epochs", "--iter", type=int, default=350)
+    parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or cuda:N")
+    parser.add_argument("--gpu", type=int, default=0)
+    parser.add_argument("--training-mode", choices=("real", "synthetic"), default="real")
+    parser.add_argument("--pos-lr", "--pos_lr", type=float, default=0.01)
+    parser.add_argument("--norm-lr", "--norm_lr", type=float, default=0.01)
+    for index in range(1, 6):
+        parser.add_argument(f"--k{index}", type=float)
+    parser.add_argument("--grad-clip", "--grad_crip", type=float, default=0.8)
+    parser.add_argument("--bnf-iterations", "--bnfloop", type=int)
+    parser.add_argument("--tau", type=float, default=1.0)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--sample-id")
+    parser.add_argument("--noise-type", default="input")
+    parser.add_argument("--preview", action=argparse.BooleanOptionalAction, default=True)
+    return parser
 
 
-def optimize(mesh, settings, device, seed):
+def optimize(dataset, args, device, seed):
     torch.manual_seed(seed)
-    batches = list(graph_batches(
-        mesh, settings.batch_size, settings.patch_size, settings.levels,
-        settings.tau, settings.K_max, device
-    ))
-    print(f"MeshFuseNet | {device} | {len(mesh.x_in):,} vertices | "
-          f"{len(mesh.faces):,} faces | {len(batches)} batches", flush=True)
-    model = MeshFuseNet(
-        channels=settings.channels, groups=settings.groups, levels=settings.levels,
-        dropout=settings.dropout
-    ).to(device)
-    optimizer = torch.optim.Adam(
-        model.parameters(), lr=settings.learning_rate, betas=(0.9, 0.999), eps=1e-8
-    )
-    amp = device.type == "cuda"
-    scaler = torch.amp.GradScaler("cuda", enabled=amp)
-    for epoch in range(1, settings.epochs + 1):
+    model = MeshFuseNet().to(device)
+    optimizer_pos = torch.optim.Adam(model.mmpd.parameters(), lr=args.pos_lr)
+    optimizer_norm = torch.optim.Adam(model.lge_n.parameters(), lr=args.norm_lr)
+    defaults = (3.0, 0.0, 3.0, 4.0, 2.0) if args.training_mode == "real" else (3.0, 4.0, 4.0, 4.0, 1.0)
+    overrides = (args.k1, args.k2, args.k3, args.k4, args.k5)
+    weights = tuple(default if value is None else value for value, default in zip(overrides, defaults, strict=True))
+    iterations = args.bnf_iterations if args.bnf_iterations is not None else (5 if args.training_mode == "real" else 1)
+
+    print(f"MeshFuseNet | {device} | {len(dataset.x_pos):,} vertices | {len(dataset.faces):,} faces", flush=True)
+    for epoch in range(1, args.epochs + 1):
         model.train()
-        totals = np.zeros(7)
-        for batch in batches:
-            optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
-                x_out, vertex_normals = model(batch)
-            loss, terms = overall_loss(
-                x_out, vertex_normals, batch, settings.lambda_weights, settings.bnf_iterations
-            )
-            if not torch.isfinite(loss).item():
-                raise FloatingPointError(f"Nonfinite MeshFuseNet loss at epoch {epoch}")
-            scaler.scale(loss).backward()
-            scaler.step(optimizer)
-            scaler.update()
-            totals += torch.stack((loss, *terms.values())).detach().cpu().numpy()
-        if epoch == 1 or epoch % 10 == 0 or epoch == settings.epochs:
-            means = totals / len(batches)
-            values = " ".join(f"{name}={value:.6g}" for name, value in zip(terms, means[1:]))
-            print(f"Epoch {epoch}/{settings.epochs} L={means[0]:.6g} {values}", flush=True)
+        optimizer_pos.zero_grad(set_to_none=True)
+        optimizer_norm.zero_grad(set_to_none=True)
+        pos, vertex_normals = model(dataset)
+        normals = F.normalize(vertex_normals[dataset.faces].mean(dim=1), dim=1)
+        loss, terms = overall_loss(pos, normals, dataset, weights, iterations, epoch)
+        if not torch.isfinite(loss).item():
+            raise FloatingPointError(f"Nonfinite MeshFuseNet loss at epoch {epoch}")
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.lge_n.parameters(), args.grad_clip)
+        optimizer_pos.step()
+        optimizer_norm.step()
+
+        if epoch == 1 or epoch % 25 == 0 or epoch == args.epochs:
+            values = " ".join(f"{name}={value.item():.6g}" for name, value in terms.items())
+            print(f"Epoch {epoch}/{args.epochs} L={loss.item():.6g} {values}", flush=True)
 
     model.eval()
-    x_out = np.empty_like(mesh.x_in)
-    n_out = np.empty_like(mesh.x_in)
     with torch.inference_mode():
-        for batch in batches:
-            x_batch, n_batch = model(batch)
-            x_out[batch.output_vertices] = x_batch[batch.vertex_mask].cpu().numpy()
-            n_out[batch.output_vertices] = n_batch[batch.vertex_mask].cpu().numpy()
-    if not np.isfinite(x_out).all() or not np.isfinite(n_out).all():
-        raise FloatingPointError("MeshFuseNet produced nonfinite vertices or normals")
-    return x_out, n_out
+        positions = model.mmpd(dataset).cpu().numpy()
+    if not np.isfinite(positions).all():
+        raise FloatingPointError("MeshFuseNet produced nonfinite positions")
+    return positions.astype(np.float64) * dataset.scale + dataset.center
 
 
 def main(argv=None):
-    defaults = Settings()
-    parser = argparse.ArgumentParser(description="MeshFuseNet self-supervised dental mesh denoising")
-    parser.add_argument("-i", "--input", type=Path, required=True,
-                        help="Noisy OBJ/PLY, or a directory containing one *_noise.obj")
-    parser.add_argument("-o", "--output", type=Path, help="Denoised OBJ")
-    parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or cuda:N")
-    parser.add_argument("--gpu", type=int, default=0, help="CUDA device index used with --device auto")
-    parser.add_argument("--epochs", "--iter", type=int, default=defaults.epochs,
-                        help="Number of optimization epochs (default %(default)s)")
-    parser.add_argument("--batch-size", type=int, default=defaults.batch_size)
-    parser.add_argument("--patch-size", type=int, default=defaults.patch_size,
-                        help="Number of core vertices per local subgraph")
-    parser.add_argument("--tau", type=float, default=defaults.tau,
-                        help="Maximum within-clique mean-curvature difference on the normalized mesh")
-    parser.add_argument("--bnf-iterations", type=int, default=defaults.bnf_iterations)
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--sample-id", help="Stable sample ID used to derive the initialization seed")
-    parser.add_argument("--noise-type", default="input")
+    parser = get_parser()
     args = parser.parse_args(argv)
-    if min(args.epochs, args.batch_size, args.patch_size, args.bnf_iterations) < 1:
-        parser.error("epochs, batch size, patch size, and BNF iterations must be positive")
-    if not np.isfinite(args.tau) or args.tau <= 0:
-        parser.error("tau must be finite and positive")
+    if args.epochs < 1 or (args.bnf_iterations is not None and args.bnf_iterations < 1):
+        parser.error("epochs and bilateral filtering iterations must be positive")
+    if any(not np.isfinite(x) or x <= 0 for x in (args.pos_lr, args.norm_lr, args.grad_clip, args.tau)):
+        parser.error("learning rates, gradient clip and tau must be finite and positive")
+    if any(x is not None and (not np.isfinite(x) or x < 0) for x in (args.k1, args.k2, args.k3, args.k4, args.k5)):
+        parser.error("loss weights must be finite and nonnegative")
     device_name = args.device
     if device_name == "auto":
         device_name = f"cuda:{args.gpu}" if torch.cuda.is_available() else "cpu"
@@ -119,26 +98,29 @@ def main(argv=None):
     output = args.output or Path("outputs") / f"{args.input.stem}_MeshFuseNet.obj"
     if output.suffix.lower() != ".obj":
         parser.error("output must have an .obj extension")
-    if output.resolve() == args.input.resolve():
-        parser.error("choose an output path distinct from the input")
-    if args.input.is_dir() and output.resolve() in {
-        p.resolve() for p in args.input.glob("*_noise.obj")
-    }:
-        parser.error("choose an output path distinct from the input")
     try:
-        mesh = load_mesh(args.input)
+        noisy, smooth = input_paths(args.input, args.smooth)
+        inputs = {path.resolve() for path in (noisy, smooth) if path is not None}
+        if output.resolve() in inputs:
+            parser.error("choose an output path distinct from the inputs")
+        dataset = create_dataset(noisy, smooth, device, tau=args.tau)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
-    settings = Settings(
-        epochs=args.epochs, batch_size=args.batch_size, patch_size=args.patch_size,
-        tau=args.tau, bnf_iterations=args.bnf_iterations
-    )
+    print(f"Noisy input: {noisy}", flush=True)
+    print(f"Smoothed initialization: {smooth if smooth is not None else '30 uniform Laplacian steps'}", flush=True)
     seed = sample_seed(args.seed, args.sample_id or args.input.stem, args.noise_type, "model")
-    x_out, normals = optimize(mesh, settings, device, seed)
+    vertices = optimize(dataset, args, device, seed)
+    faces = dataset.faces.cpu().numpy()
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    normals = area_weighted_vertex_normals(np.cross(b - a, c - a), faces, len(vertices))
     output.parent.mkdir(parents=True, exist_ok=True)
-    export_mesh(output, x_out * mesh.radius + mesh.center, mesh.faces, normals)
+    export_mesh(output, vertices, faces, normals)
     print(f"MeshFuseNet mesh: {output}", flush=True)
+    if args.preview:
+        preview = output.with_suffix(".png")
+        save_preview(preview, vertices, faces)
+        print(f"MeshFuseNet preview: {preview}", flush=True)
 
 
 if __name__ == "__main__":

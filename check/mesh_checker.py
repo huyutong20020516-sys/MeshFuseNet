@@ -18,8 +18,10 @@ def main():
         if args.impulsive:
             reference, input_faces = read_triangular_mesh(args.input)
         else:
-            mesh = load_mesh(args.input)
-            reference, input_faces = mesh.x_in, mesh.faces
+            reference, input_faces = read_triangular_mesh(args.input)
+            if vertices.shape != reference.shape or not np.array_equal(faces, input_faces):
+                mesh = load_mesh(args.input)
+                reference, input_faces = mesh.x_in, mesh.faces
         if vertices.shape != reference.shape or not np.array_equal(faces, input_faces):
             raise ValueError("The output must preserve vertex count, face indices, and winding")
         if args.impulsive:

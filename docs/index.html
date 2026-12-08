@@ -77,8 +77,8 @@
               <h3 id="noise-title">Generate synthetic noise</h3>
               <p>Run the command for the noise type you want. <code>--level</code> controls noise strength in unit-sphere coordinates. You can run all three commands to generate three separate inputs.</p>
               <pre><code>python -m preprocess.noisemaker -i outputs/reference.obj --noise gaussian --level 0.15
-    python -m preprocess.noisemaker -i outputs/reference.obj --noise impulsive --level 0.05
-    python -m preprocess.noisemaker -i outputs/reference.obj --noise mixed --level 0.10</code></pre>
+python -m preprocess.noisemaker -i outputs/reference.obj --noise impulsive --level 0.05
+python -m preprocess.noisemaker -i outputs/reference.obj --noise mixed --level 0.10</code></pre>
               <ul>
                 <li><strong>Gaussian</strong> draws one displacement along the reference normal at each vertex. <code>--level</code> sets the standard deviation.</li>
                 <li><strong>Impulsive</strong> selects 10% of vertices without replacement. <code>--level</code> sets the maximum absolute displacement on each coordinate axis.</li>
@@ -90,16 +90,16 @@
           <li id="denoise">
             <section aria-labelledby="denoise-title">
               <h3 id="denoise-title">Denoise the mesh</h3>
-              <p>Give the noisy OBJ to <code>-i</code> and choose the denoised OBJ path with <code>-o</code>. MeshFuseNet optimizes on the input itself and writes a single denoised OBJ in the input coordinate system.</p>
+              <p>Give the noisy OBJ to <code>-i</code> and choose the denoised OBJ path with <code>-o</code>. MeshFuseNet starts from a matching <code>*_smooth.obj</code> when available. Use <code>--smooth</code> to supply it explicitly. A noisy OBJ on its own uses uniform Laplacian smoothing for initialization.</p>
               <pre><code>python main.py -i outputs/reference_mixed_noise.obj \
-      -o outputs/reference_MeshFuseNet.obj --epochs 350 --device cuda:0</code></pre>
-              <p><code>--epochs</code> sets the number of optimization rounds. The default is 350. Change it to a smaller value such as 10 for a quick check of the pipeline.</p>
+      -o outputs/reference_MeshFuseNet.obj --training-mode synthetic --epochs 350 --device cuda:0</code></pre>
+              <p><code>--epochs</code> sets the number of optimization rounds and defaults to 350. Use a smaller value for a quick check. The output includes the denoised OBJ and a same-name PNG with overview and oblique views. Use <code>--no-preview</code> to skip the PNG.</p>
             </section>
           </li>
           <li id="check">
             <section aria-labelledby="check-title">
               <h3 id="check-title">Check the exported OBJ</h3>
-              <p>Pass the original noisy OBJ and the denoised OBJ to the checker. It verifies the vertex count, face indices, and winding after input preprocessing.</p>
+              <p>Pass the original noisy OBJ and the denoised OBJ to the checker. It verifies the vertex count, face indices, and winding.</p>
               <pre><code>python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
       -o outputs/reference_MeshFuseNet.obj</code></pre>
             </section>

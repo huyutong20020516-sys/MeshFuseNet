@@ -1,10 +1,8 @@
 from dataclasses import dataclass
-from itertools import islice
 
 import numpy as np
 import torch
 
-from .mesh import geometric_features, local_subgraphs, triangle_topology
 
 
 @dataclass(frozen=True)
@@ -13,23 +11,6 @@ class PoolingLevel:
     clique_size: torch.Tensor
     edge_index: torch.Tensor
     edge_weight: torch.Tensor
-
-
-@dataclass(frozen=True)
-class GraphBatch:
-    x_in: torch.Tensor
-    H_0: torch.Tensor
-    n_in: torch.Tensor
-    faces: torch.Tensor
-    G_V: torch.Tensor
-    G_F: torch.Tensor
-    vertex_mask: torch.Tensor
-    face_mask: torch.Tensor
-    tv_edges: torch.Tensor
-    tv_faces: torch.Tensor
-    tv_signs: torch.Tensor
-    hierarchy: list[PoolingLevel]
-    output_vertices: np.ndarray
 
 
 def _directed_edges(edges):
@@ -92,44 +73,3 @@ def neighbor_mean(features, edge_index):
     count = features.new_zeros(len(features)).index_add(0, target, torch.ones_like(target, dtype=features.dtype))
     mean = total / count.clamp_min(1)[:, None]
     return torch.where(count[:, None] > 0, mean, features)
-
-
-def graph_batches(mesh, B, patch_size, levels, tau, K_max, device):
-    edges, _, _, _ = triangle_topology(mesh.faces)
-    H_0, H, n_in = geometric_features(mesh)
-    patches = local_subgraphs(mesh.faces, edges, len(mesh.x_in), patch_size)
-
-    def tensor(array):
-        return torch.as_tensor(array, device=device)
-
-    while patches_in_batch := tuple(islice(patches, B)):
-        node_lists, face_lists, triangles, masks = [], [], [], []
-        offset = 0
-        for core, vertices, face_ids in patches_in_batch:
-            node_lists.append(vertices)
-            face_lists.append(face_ids)
-            triangles.append(np.searchsorted(vertices, mesh.faces[face_ids]) + offset)
-            masks.append(np.isin(vertices, core))
-            offset += len(vertices)
-
-        vertex_ids = np.concatenate(node_lists)
-        face_ids = np.concatenate(face_lists)
-        faces = np.concatenate(triangles)
-        vertex_mask = np.concatenate(masks)
-        vertex_edges, shared_edges, shared_faces, signs = triangle_topology(faces)
-        tv_mask = vertex_mask[shared_edges[:, 0]]
-        yield GraphBatch(
-            x_in=tensor(mesh.x_in[vertex_ids]),
-            H_0=tensor(H_0[vertex_ids]),
-            n_in=tensor(n_in[face_ids]),
-            faces=tensor(faces),
-            G_V=tensor(_directed_edges(vertex_edges).T.copy()),
-            G_F=tensor(_directed_edges(shared_faces).T.copy()),
-            vertex_mask=tensor(vertex_mask),
-            face_mask=tensor(vertex_mask[faces.min(axis=1)]),
-            tv_edges=tensor(shared_edges[tv_mask]),
-            tv_faces=tensor(shared_faces[tv_mask]),
-            tv_signs=tensor(signs[tv_mask].astype(np.float32)),
-            hierarchy=graph_hierarchy(vertex_edges, H[vertex_ids], levels, tau, K_max, tensor),
-            output_vertices=vertex_ids[vertex_mask],
-        )
