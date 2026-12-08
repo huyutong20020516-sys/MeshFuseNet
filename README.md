@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://huyutong20020516-sys.github.io/MeshFuseNet/"><strong>Project website</strong></a>
+  · <a href="#example-data">Example data</a>
   · <a href="#quick-start">Quick start</a>
   · <a href="#clinical-mesh-views">Clinical mesh views</a>
   · <a href="#method">Method</a>
@@ -14,6 +15,12 @@
 </p>
 
 MeshFuseNet fits a separate network to each noisy dental mesh. The input geometry provides supervision for joint refinement of vertex positions and surface normals.
+
+## Example data
+
+The archive contains five complete reconstructed dental arches from clinical scans. Each mesh is provided as an OBJ. After extraction, use any OBJ as the input to the denoising command in step 4.
+
+[Download the five clinical arch meshes (ZIP, 24.7 MiB)](https://raw.githubusercontent.com/huyutong20020516-sys/MeshFuseNet/67a66c59e7b444cd0d6ca6ee338f53207d9af10b/MeshFuseNet_clinical_subset.zip)
 
 ## Quick start
 
