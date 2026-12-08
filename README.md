@@ -80,9 +80,18 @@ python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
   -o outputs/reference_MeshFuseNet.obj
 ```
 
-For quantitative evaluation against paired references, see the [evaluation guide](docs/evaluation.md) for single-pair and batch commands.
+### 6. Evaluate the results
 
-For the training presets and loss terms, see the [implementation notes](docs/method.md).
+Use corresponding reference and prediction meshes in the same coordinate system and with the same vertex indices and face order. The evaluator reports mean face-normal angular error (theta, in degrees) and normalized nearest-vertex distance (gamma).
+
+```bash
+python -m check.evaluate pair --reference reference.obj --prediction outputs/reference_MeshFuseNet.obj
+python -m check.evaluate batch --manifest pairs.csv --output outputs/evaluation
+```
+
+For a batch, use the CSV columns `sample_id,noise_type,method,reference,prediction`, with one row per sample, noise type, and method. Relative mesh paths are resolved from the CSV. Batch reports include per-pair scores and summaries grouped by noise type and method.
+
+The `real` training preset uses weights `(3, 0, 3, 4, 2)` for `L_pos`, `L_Lap`, `L_nrm`, `L_bnf`, and `L_con`. The `synthetic` preset uses `(3, 4, 4, 4, 1)`. Bilateral normal regularization starts at epoch 101.
 
 ## Clinical mesh views
 
@@ -91,8 +100,8 @@ The shaded surface pairs show the noisy input on the left and the MeshFuseNet ou
 **Cusp contours**
 
 <p align="center">
-  <img src="docs/assets/cusp-input.png" width="46%" alt="Noisy crown with irregular facets around the cusp and fissure.">
-  <img src="docs/assets/cusp-meshfusenet.png" width="46%" alt="The same crown after denoising, with the main cusp contours and fissure still visible.">
+  <img src="media/cusp-input.png" width="46%" alt="Noisy crown with irregular facets around the cusp and fissure.">
+  <img src="media/cusp-meshfusenet.png" width="46%" alt="The same crown after denoising, with the main cusp contours and fissure still visible.">
 </p>
 
 **Marginal ridge**
@@ -105,18 +114,18 @@ The shaded surface pairs show the noisy input on the left and the MeshFuseNet ou
 **Signed curvature at the groove**
 
 <p align="center">
-  <img src="docs/assets/groove-curvature-input.png" width="46%" alt="Signed mean curvature around the groove of the noisy posterior crown.">
-  <img src="docs/assets/groove-curvature-meshfusenet.png" width="46%" alt="Signed mean curvature around the matching groove after denoising.">
+  <img src="media/groove-curvature-input.png" width="46%" alt="Signed mean curvature around the groove of the noisy posterior crown.">
+  <img src="media/groove-curvature-meshfusenet.png" width="46%" alt="Signed mean curvature around the matching groove after denoising.">
 </p>
 
-<p align="center"><img src="docs/assets/curvature-scale.png" width="42%" alt="Signed curvature scale from minus 120 in blue to plus 120 in orange through zero."></p>
+<p align="center"><img src="media/curvature-scale.png" width="42%" alt="Signed curvature scale from minus 120 in blue to plus 120 in orange through zero."></p>
 
 The maps show signed mean curvature scaled by the input bounding-box diagonal. Blue marks negative curvature and orange marks positive curvature.
 
 ## Method
 
 <p align="center">
-  <a href="docs/assets/method-pipeline.png"><img src="docs/assets/method-pipeline.png" width="100%" alt="MeshFuseNet constructs vertex and face graphs from one noisy mesh and jointly optimizes vertex positions and local surface normals."></a>
+  <a href="media/method-pipeline.png"><img src="media/method-pipeline.png" width="100%" alt="MeshFuseNet constructs vertex and face graphs from one noisy mesh and jointly optimizes vertex positions and local surface normals."></a>
 </p>
 
 | Component | Role |
