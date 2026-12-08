@@ -3,69 +3,169 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MeshFuseNet user guide</title>
+  <title>MeshFuseNet: Geometry-Guided Self-Supervised Multi-Scale Graph Fusion for Dental Mesh Denoising</title>
   <link rel="stylesheet" href="preview.css">
+  <script src="preview.js" defer></script>
 </head>
 <body>
-  <header class="shell intro">
-    <h1>MeshFuseNet</h1>
-    <p>A self-supervised tool for denoising triangular dental meshes.</p>
-    <a href="https://github.com/huyutong20020516-sys/MeshFuseNet">View the GitHub repository</a>
-  </header>
-  <main class="shell" id="quick-start">
-    <ol class="steps">
-      <li id="install">
-        <section aria-labelledby="install-title">
-          <h2 id="install-title">Install the dependencies</h2>
-          <p>Use Linux x86_64, Python 3.12, and an NVIDIA GPU with a CUDA 12.4-compatible driver. Run these commands to clone the repository and install its pinned dependencies in a virtual environment.</p>
-          <pre><code>git clone https://github.com/huyutong20020516-sys/MeshFuseNet.git
-cd MeshFuseNet
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirement.txt</code></pre>
-        </section>
-      </li>
-      <li id="prepare">
-        <section aria-labelledby="prepare-title">
-          <h2 id="prepare-title">Prepare an OBJ mesh</h2>
-          <p>If you already have a noisy OBJ, use it directly in step 4. To try the full workflow, create the example sphere below or use your own clean triangular OBJ.</p>
-          <pre><code>mkdir -p outputs
-python -c 'import trimesh; trimesh.creation.icosphere(subdivisions=3).export("outputs/reference.obj")'</code></pre>
-        </section>
-      </li>
-      <li id="noise">
-        <section aria-labelledby="noise-title">
-          <h2 id="noise-title">Generate synthetic noise</h2>
-          <p>Run the command for the noise type you want. <code>--level</code> controls noise strength in unit-sphere coordinates. You can run all three commands to generate three separate inputs.</p>
-          <pre><code>python -m preprocess.noisemaker -i outputs/reference.obj --noise gaussian --level 0.15
-python -m preprocess.noisemaker -i outputs/reference.obj --noise impulsive --level 0.05
-python -m preprocess.noisemaker -i outputs/reference.obj --noise mixed --level 0.10</code></pre>
-          <ul>
-            <li><strong>Gaussian</strong> draws one displacement along the reference normal at each vertex. <code>--level</code> sets the standard deviation.</li>
-            <li><strong>Impulsive</strong> selects 10% of vertices without replacement. <code>--level</code> sets the maximum absolute displacement on each coordinate axis.</li>
-            <li><strong>Mixed</strong> adds normal-direction Gaussian noise and independent impulses at 5% of the vertices. <code>--level</code> sets the Gaussian standard deviation and scales the impulse amplitude proportionally. At <code>--level 0.10</code>, the impulse amplitude is 0.04 per axis.</li>
-          </ul>
-          <p>The noisy OBJs are written to <code>outputs/</code>. The default master seed is 42. Use <code>--seed</code> to generate a different sample.</p>
-        </section>
-      </li>
-      <li id="denoise">
-        <section aria-labelledby="denoise-title">
-          <h2 id="denoise-title">Denoise the mesh</h2>
-          <p>Give the noisy OBJ to <code>-i</code> and choose the denoised OBJ path with <code>-o</code>. MeshFuseNet optimizes on the input itself and writes a single denoised OBJ in the input coordinate system.</p>
-          <pre><code>python main.py -i outputs/reference_mixed_noise.obj \
-  -o outputs/reference_MeshFuseNet.obj --epochs 350 --device cuda:0</code></pre>
-          <p><code>--epochs</code> sets the number of optimization rounds. The default is 350. Change it to a smaller value such as 10 for a quick check of the pipeline.</p>
-        </section>
-      </li>
-      <li id="check">
-        <section aria-labelledby="check-title">
-          <h2 id="check-title">Check the exported OBJ</h2>
-          <p>Pass the original noisy OBJ and the denoised OBJ to the checker. It verifies the vertex count, face indices, and winding after input preprocessing.</p>
-          <pre><code>python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
-  -o outputs/reference_MeshFuseNet.obj</code></pre>
-        </section>
-      </li>
-    </ol>
+  <main>
+    <section class="cover shell" aria-labelledby="title">
+      <header class="title-block">
+        <h1 id="title">MeshFuseNet</h1>
+        <p>Geometry-Guided Self-Supervised <span class="unbroken">Multi-Scale</span> Graph Fusion for Dental Mesh Denoising</p>
+        <p class="quick-start-link"><a class="source-link" href="#quick-start">Run MeshFuseNet</a></p>
+      </header>
+      <figure class="figure cover-figure">
+        <div class="arch-pair">
+          <div class="arch-panel">
+            <span class="panel-label">Noisy input</span>
+            <div class="arch-render">
+              <img src="assets/arch-input.png" width="459" height="394" alt="Occlusal view of a reconstructed full dental arch before denoising, with an irregular surface on a posterior crown.">
+            </div>
+          </div>
+          <div class="arch-panel">
+            <span class="panel-label output-label">MeshFuseNet</span>
+            <div class="arch-render">
+              <img src="assets/arch-meshfusenet.png" width="459" height="394" alt="Matched view of the same full dental arch after denoising, with a smoother posterior crown surface.">
+            </div>
+          </div>
+        </div>
+        <figcaption>Matched views of one reconstructed clinical arch. The outlined region is shown in the groove close-up.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section quick-start" id="quick-start" aria-labelledby="quick-start-title">
+      <div class="shell">
+        <div class="section-header">
+          <h2 id="quick-start-title">Quick start</h2>
+          <a class="source-link" href="https://github.com/huyutong20020516-sys/MeshFuseNet">Source on GitHub</a>
+        </div>
+        <ol class="steps">
+          <li id="install">
+            <section aria-labelledby="install-title">
+              <h3 id="install-title">Install the dependencies</h3>
+              <p>Use Linux x86_64, Python 3.12, and an NVIDIA GPU with a CUDA 12.4-compatible driver. Run these commands to clone the repository and install its pinned dependencies in a virtual environment.</p>
+              <pre><code>git clone https://github.com/huyutong20020516-sys/MeshFuseNet.git
+    cd MeshFuseNet
+    python3.12 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirement.txt</code></pre>
+            </section>
+          </li>
+          <li id="prepare">
+            <section aria-labelledby="prepare-title">
+              <h3 id="prepare-title">Prepare an OBJ mesh</h3>
+              <p>If you already have a noisy OBJ, use it directly in step 4. To try the full workflow, create the example sphere below or use your own clean triangular OBJ.</p>
+              <pre><code>mkdir -p outputs
+    python -c 'import trimesh; trimesh.creation.icosphere(subdivisions=3).export("outputs/reference.obj")'</code></pre>
+            </section>
+          </li>
+          <li id="noise">
+            <section aria-labelledby="noise-title">
+              <h3 id="noise-title">Generate synthetic noise</h3>
+              <p>Run the command for the noise type you want. <code>--level</code> controls noise strength in unit-sphere coordinates. You can run all three commands to generate three separate inputs.</p>
+              <pre><code>python -m preprocess.noisemaker -i outputs/reference.obj --noise gaussian --level 0.15
+    python -m preprocess.noisemaker -i outputs/reference.obj --noise impulsive --level 0.05
+    python -m preprocess.noisemaker -i outputs/reference.obj --noise mixed --level 0.10</code></pre>
+              <ul>
+                <li><strong>Gaussian</strong> draws one displacement along the reference normal at each vertex. <code>--level</code> sets the standard deviation.</li>
+                <li><strong>Impulsive</strong> selects 10% of vertices without replacement. <code>--level</code> sets the maximum absolute displacement on each coordinate axis.</li>
+                <li><strong>Mixed</strong> adds normal-direction Gaussian noise and independent impulses at 5% of the vertices. <code>--level</code> sets the Gaussian standard deviation and scales the impulse amplitude proportionally. At <code>--level 0.10</code>, the impulse amplitude is 0.04 per axis.</li>
+              </ul>
+              <p>The noisy OBJs are written to <code>outputs/</code>. The default master seed is 42. Use <code>--seed</code> to generate a different sample.</p>
+            </section>
+          </li>
+          <li id="denoise">
+            <section aria-labelledby="denoise-title">
+              <h3 id="denoise-title">Denoise the mesh</h3>
+              <p>Give the noisy OBJ to <code>-i</code> and choose the denoised OBJ path with <code>-o</code>. MeshFuseNet optimizes on the input itself and writes a single denoised OBJ in the input coordinate system.</p>
+              <pre><code>python main.py -i outputs/reference_mixed_noise.obj \
+      -o outputs/reference_MeshFuseNet.obj --epochs 350 --device cuda:0</code></pre>
+              <p><code>--epochs</code> sets the number of optimization rounds. The default is 350. Change it to a smaller value such as 10 for a quick check of the pipeline.</p>
+            </section>
+          </li>
+          <li id="check">
+            <section aria-labelledby="check-title">
+              <h3 id="check-title">Check the exported OBJ</h3>
+              <p>Pass the original noisy OBJ and the denoised OBJ to the checker. It verifies the vertex count, face indices, and winding after input preprocessing.</p>
+              <pre><code>python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
+      -o outputs/reference_MeshFuseNet.obj</code></pre>
+            </section>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="detail-title">
+      <div class="shell">
+        <div class="section-header">
+          <div>
+            <h2 id="detail-title">Occlusal detail</h2>
+            <p>Compare the same crown region before and after denoising.</p>
+          </div>
+          <fieldset class="view-control" hidden>
+            <legend class="sr-only">Dental mesh display mode</legend>
+            <label><input type="radio" name="view" value="surface" checked><span>Shaded surface</span></label>
+            <label><input type="radio" name="view" value="curvature"><span>Signed curvature</span></label>
+          </fieldset>
+        </div>
+        <div class="detail-grid">
+          <figure class="detail-card" aria-labelledby="cusp-title">
+            <h3 id="cusp-title">Cusp contours</h3>
+            <div class="detail-pair">
+              <div>
+                <span class="panel-label">Noisy input</span>
+                <img data-view="surface" src="assets/cusp-input.png" width="554" height="404" loading="lazy" alt="Noisy cusp contours with irregular facets around a deep fissure.">
+                <img data-view="curvature" src="assets/cusp-curvature-input.png" width="423" height="308" loading="lazy" alt="Signed curvature map of the noisy cusp contours." hidden>
+              </div>
+              <div>
+                <span class="panel-label output-label">MeshFuseNet</span>
+                <img data-view="surface" src="assets/cusp-meshfusenet.png" width="554" height="404" loading="lazy" alt="The same cusp contours after denoising, with the main fissure still visible.">
+                <img data-view="curvature" src="assets/cusp-curvature-meshfusenet.png" width="423" height="308" loading="lazy" alt="Signed curvature map of the denoised cusp contours." hidden>
+              </div>
+            </div>
+          </figure>
+          <figure class="detail-card" aria-labelledby="groove-title">
+            <h3 id="groove-title">Groove continuity</h3>
+            <div class="detail-pair">
+              <div>
+                <span class="panel-label">Noisy input</span>
+                <img data-view="surface" src="assets/groove-input.png" width="571" height="404" loading="lazy" alt="A shaded crown view with rough geometry around the main groove.">
+                <img data-view="curvature" src="assets/groove-curvature-input.png" width="436" height="308" loading="lazy" alt="Signed curvature map of the noisy crown groove." hidden>
+              </div>
+              <div>
+                <span class="panel-label output-label">MeshFuseNet</span>
+                <img data-view="surface" src="assets/groove-meshfusenet.png" width="571" height="404" loading="lazy" alt="The matched denoised crown view showing the path of the main groove.">
+                <img data-view="curvature" src="assets/groove-curvature-meshfusenet.png" width="436" height="308" loading="lazy" alt="Signed curvature map of the denoised crown groove." hidden>
+              </div>
+            </div>
+          </figure>
+        </div>
+        <figure class="curvature-legend" data-view="curvature" hidden>
+          <img src="assets/curvature-scale.png" width="1108" height="104" loading="lazy" alt="Diverging scale from minus 120 in blue through zero to plus 120 in orange.">
+          <figcaption>Signed mean curvature scaled by the input diagonal. Blue is concave and orange is convex.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="method-title">
+      <div class="shell">
+        <div class="section-header">
+          <div>
+            <h2 id="method-title">How MeshFuseNet works</h2>
+            <p>A coarse-to-fine vertex branch and a local normal branch jointly refine the same input mesh.</p>
+          </div>
+          <a class="source-link" href="assets/method-pipeline.png">Open figure</a>
+        </div>
+        <figure class="paper-figure figure">
+          <a href="assets/method-pipeline.png" aria-label="Open the original MeshFuseNet pipeline image">
+            <img src="assets/method-pipeline.png" width="1057" height="350" loading="lazy" alt="A dual-graph pipeline. MMPD refines vertex positions, LGE-N estimates normals, and geometry consistency couples the outputs.">
+          </a>
+          <figcaption>Each noisy mesh supplies the geometric signals for its own optimization.</figcaption>
+        </figure>
+      </div>
+    </section>
+
   </main>
 </body>
 </html>
