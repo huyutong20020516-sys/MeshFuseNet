@@ -46,7 +46,8 @@ def mixed_noise(v_r, n_r, sample_id, master_seed=42, noise_level=NOISE_LEVELS["m
     gaussian_rng = _noise_rng(master_seed, sample_id, "mixed", "gaussian")
     impulsive_rng = _noise_rng(master_seed, sample_id, "mixed", "impulsive")
     v_gaussian = gaussian_noise(v_r, n_r, noise_level, gaussian_rng)
-    return _add_impulses(v_gaussian, len(v_r) // 20, 0.04, impulsive_rng)
+    impulse_amplitude = noise_level * (0.04 / NOISE_LEVELS["mixed"])
+    return _add_impulses(v_gaussian, len(v_r) // 20, impulse_amplitude, impulsive_rng)
 
 
 def _vertex_normals(vertices, faces):
@@ -60,8 +61,10 @@ def main(argv=None, *, default_noise="gaussian"):
     parser.add_argument("-i", "--input", required=True, type=Path, help="Reference OBJ or PLY")
     parser.add_argument("-o", "--output", type=Path, help="Noisy OBJ or PLY")
     parser.add_argument("--noise", choices=tuple(NOISE_LEVELS), default=default_noise)
-    parser.add_argument("--level", type=float,
-                        help="Gaussian standard deviation or impulsive per-axis amplitude")
+    parser.add_argument(
+        "--level", type=float,
+        help="Gaussian standard deviation, impulsive per-axis amplitude, or mixed noise strength",
+    )
     parser.add_argument("--reference-output", type=Path, help="Export the normalized reference")
     parser.add_argument("--sample-id", help="Stable sample ID, defaulting to the reference file stem")
     parser.add_argument("--seed", type=int, default=42, help="Master seed")

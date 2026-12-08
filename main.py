@@ -1,5 +1,5 @@
 import argparse
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -75,7 +75,7 @@ def optimize(mesh, settings, device, seed):
             n_out[batch.output_vertices] = n_batch[batch.vertex_mask].cpu().numpy()
     if not np.isfinite(x_out).all() or not np.isfinite(n_out).all():
         raise FloatingPointError("MeshFuseNet produced nonfinite vertices or normals")
-    return x_out, n_out, model
+    return x_out, n_out
 
 
 def main(argv=None):
@@ -83,10 +83,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="MeshFuseNet self-supervised dental mesh denoising")
     parser.add_argument("-i", "--input", type=Path, required=True,
                         help="Noisy OBJ/PLY, or a directory containing one *_noise.obj")
-    parser.add_argument("-o", "--output", type=Path, help="Output OBJ or PLY")
+    parser.add_argument("-o", "--output", type=Path, help="Denoised OBJ")
     parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or cuda:N")
     parser.add_argument("--gpu", type=int, default=0, help="CUDA device index used with --device auto")
-    parser.add_argument("--epochs", "--iter", type=int, default=defaults.epochs)
+    parser.add_argument("--epochs", "--iter", type=int, default=defaults.epochs,
+                        help="Number of optimization epochs (default %(default)s)")
     parser.add_argument("--batch-size", type=int, default=defaults.batch_size)
     parser.add_argument("--patch-size", type=int, default=defaults.patch_size,
                         help="Number of core vertices per local subgraph")
@@ -116,8 +117,8 @@ def main(argv=None):
         parser.error(f"{device} is unavailable in this PyTorch installation")
 
     output = args.output or Path("outputs") / f"{args.input.stem}_MeshFuseNet.obj"
-    if output.suffix.lower() not in {".obj", ".ply"}:
-        parser.error("output must have an .obj or .ply extension")
+    if output.suffix.lower() != ".obj":
+        parser.error("output must have an .obj extension")
     if output.resolve() == args.input.resolve():
         parser.error("choose an output path distinct from the input")
     if args.input.is_dir() and output.resolve() in {
@@ -134,17 +135,10 @@ def main(argv=None):
         tau=args.tau, bnf_iterations=args.bnf_iterations
     )
     seed = sample_seed(args.seed, args.sample_id or args.input.stem, args.noise_type, "model")
-    x_out, normals, model = optimize(mesh, settings, device, seed)
+    x_out, normals = optimize(mesh, settings, device, seed)
     output.parent.mkdir(parents=True, exist_ok=True)
     export_mesh(output, x_out * mesh.radius + mesh.center, mesh.faces, normals)
-    checkpoint = output.with_suffix(".pt")
-    torch.save({
-        "model": "MeshFuseNet",
-        "settings": asdict(settings),
-        "seed": seed,
-        "state_dict": {name: value.cpu() for name, value in model.state_dict().items()},
-    }, checkpoint)
-    print(f"MeshFuseNet mesh: {output}\nMeshFuseNet parameters: {checkpoint}", flush=True)
+    print(f"MeshFuseNet mesh: {output}", flush=True)
 
 
 if __name__ == "__main__":
