@@ -81,6 +81,8 @@ python -m check.mesh_checker -i outputs/reference_mixed_noise.obj \
   -o outputs/reference_MeshFuseNet.obj
 ```
 
+For quantitative evaluation against paired references, see the [evaluation guide](docs/evaluation.md) for single-pair and batch commands.
+
 ## Clinical mesh views
 
 The shaded surface pairs show the noisy input on the left and the MeshFuseNet output on the right. Each pair uses a matched view of the same crown.
