@@ -3,8 +3,7 @@
 <p align="center"><strong>Geometry-Guided Self-Supervised Multi-Scale Graph Fusion for Dental Mesh Denoising</strong></p>
 
 <p align="center">
-  <a href="https://huyutong20020516-sys.github.io/MeshFuseNet/"><strong>Project website</strong></a>
-  · <a href="#example-data">Example data</a>
+  <a href="#example-data">Example data</a>
   · <a href="#quick-start">Quick start</a>
   · <a href="#clinical-mesh-views">Clinical mesh views</a>
   · <a href="#method">Method</a>
