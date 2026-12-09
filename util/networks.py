@@ -8,6 +8,15 @@ from torch_geometric.nn import GATConv, GCNConv
 from .graph import neighbor_mean
 
 
+def face_graph_features(batch):
+    """Build the seven face features from centroids, input normals and relative areas."""
+    triangles = batch.noisy[batch.faces]
+    cross = torch.linalg.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    areas = cross.norm(dim=-1, keepdim=True)
+    centers = batch.H_0[batch.faces, :3].mean(dim=1)
+    return torch.cat((centers, batch.x_norm, areas / areas.mean().clamp_min(1e-12)), dim=1)
+
+
 class MeshRefineNet(nn.Module):
     def __init__(self, in_channels, channels, dropout):
         super().__init__()
@@ -51,9 +60,10 @@ class GraphUnpooling(nn.Module):
 
 
 class MMPD(nn.Module):
-    def __init__(self, in_channels, channels, levels, dropout):
+    def __init__(self, in_channels, channels, levels, dropout, *, fine_attention=False):
         super().__init__()
         self.mesh_refine_net = MeshRefineNet(in_channels, channels, dropout)
+        self.fine_attention = GATConv(channels, channels) if fine_attention else None
         self.graph_pooling = GraphPooling()
         self.encoder = nn.ModuleList(GCNConv(channels, channels) for _ in range(levels - 1))
         self.graph_unpooling = nn.ModuleList(GraphUnpooling(channels) for _ in range(levels - 1))
@@ -62,8 +72,14 @@ class MMPD(nn.Module):
         )
         self.displacement = nn.Linear(channels, 3)
 
-    def forward(self, batch):
-        x = self.mesh_refine_net(batch.H_0)
+    def forward(self, batch, *, position_features=None):
+        if position_features is None:
+            position_features = getattr(batch, "H_pos", None)
+        if position_features is None:
+            position_features = batch.H_0
+        x = self.mesh_refine_net(position_features)
+        if self.fine_attention is not None:
+            x = F.leaky_relu(self.fine_attention(x, batch.G_V))
         skips = []
         for gcn, level in zip(self.encoder, batch.hierarchy, strict=True):
             skips.append(x)
@@ -155,19 +171,34 @@ class LGE_N(nn.Module):
         self.cusp_aware_vertex_attention = CuspAwareVertexAttention(channels, groups)
         self.normal_projection = nn.Linear(channels, 3)
 
-    def forward(self, batch):
-        H_v = self.attention_normal_net(batch.H_0, batch.G_V)
-        H_cava = self.cusp_aware_vertex_attention(H_v, batch.G_V)
-        return F.normalize(self.normal_projection(H_cava).float(), dim=-1)
+    def forward(self, batch, *, face_features=None):
+        if face_features is None:
+            face_features = getattr(batch, "H_face", None)
+        features, graph = (batch.H_0, batch.G_V) if face_features is None else (face_features, batch.G_F)
+        features = self.attention_normal_net(features, graph)
+        features = self.cusp_aware_vertex_attention(features, graph)
+        return F.normalize(self.normal_projection(features).float(), dim=-1)
 
 
 class MeshFuseNet(nn.Module):
-    def __init__(self, in_channels=7, channels=128, groups=4, levels=3, dropout=0.1):
+    """Predict vertex positions and unit normals on a mesh graph.
+
+    Set `fine_attention=True` to apply full-resolution graph attention before
+    pooling. Use `position_channels` with custom vertex position features.
+    Pass `face_features=face_graph_features(batch)` to predict one normal per
+    face using the face graph. By default the model predicts one per vertex.
+    """
+
+    def __init__(self, in_channels=7, channels=128, groups=4, levels=3, dropout=0.1,
+                 *, position_channels=None, fine_attention=False):
         super().__init__()
         if channels < 4 * groups or channels % (2 * groups):
             raise ValueError("Channels must divide into two parts per group with at least two channels each")
-        self.mmpd = MMPD(in_channels, channels, levels, dropout)
+        self.mmpd = MMPD(in_channels if position_channels is None else position_channels, channels, levels, dropout,
+                         fine_attention=fine_attention)
         self.lge_n = LGE_N(in_channels, channels, groups, dropout)
 
-    def forward(self, batch):
-        return self.mmpd(batch), self.lge_n(batch)
+    def forward(self, batch, *, position_features=None, face_features=None):
+        positions = self.mmpd(batch, position_features=position_features)
+        normals = self.lge_n(batch, face_features=face_features)
+        return positions, normals
